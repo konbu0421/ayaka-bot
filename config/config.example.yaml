@@ -1,0 +1,33 @@
+server:
+  host: 0.0.0.0
+  port: 8000
+
+active_provider: ollama   # Phase 1 は ollama 固定
+
+providers:
+  ollama:
+    enabled: true
+    base_url: http://mainpc.lan:11434
+    model: llama3.3-swallow-8b
+    timeout_seconds: 120
+
+  anthropic:                # Phase 2
+    enabled: false
+    api_key_env: ANTHROPIC_API_KEY
+    model: claude-sonnet-4-6
+    monthly_budget_usd: 30
+
+  bedrock:                  # Phase 2
+    enabled: false
+    region: ap-northeast-1
+    model_id: anthropic.claude-sonnet-4-6-v1:0
+
+characters:
+  default: ./config/characters/default.yaml
+
+storage:
+  sqlite_path: ./data/router.db
+
+logging:
+  level: INFO
+  format: json
