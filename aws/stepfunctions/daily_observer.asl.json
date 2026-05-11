@@ -1,0 +1,92 @@
+{
+  "Comment": "Yoi daily observer batch — summarize yesterday's conversations",
+  "StartAt": "ComputeDateRange",
+  "States": {
+    "ComputeDateRange": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${ComputeDateRangeFunctionArn}",
+        "Payload.$": "$"
+      },
+      "ResultPath": "$.dateRange",
+      "ResultSelector": {
+        "start.$": "$.Payload.start",
+        "end.$": "$.Payload.end",
+        "date.$": "$.Payload.date"
+      },
+      "Next": "ScanConversations"
+    },
+    "ScanConversations": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:scan",
+      "Parameters": {
+        "TableName": "${DynamoDBTable}",
+        "FilterExpression": "#ts >= :start AND #ts < :end",
+        "ExpressionAttributeNames": {
+          "#ts": "timestamp"
+        },
+        "ExpressionAttributeValues": {
+          ":start": {
+            "S.$": "$.dateRange.start"
+          },
+          ":end": {
+            "S.$": "$.dateRange.end"
+          }
+        }
+      },
+      "ResultPath": "$.scanResult",
+      "Next": "CheckIfEmpty"
+    },
+    "CheckIfEmpty": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.scanResult.Count",
+          "NumericEquals": 0,
+          "Next": "SaveEmptySummary"
+        }
+      ],
+      "Default": "SummarizeWithBedrock"
+    },
+    "SummarizeWithBedrock": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke",
+      "Parameters": {
+        "FunctionName": "${SummarizeFunctionArn}",
+        "Payload": {
+          "date.$": "$.dateRange.date",
+          "items.$": "$.scanResult.Items"
+        }
+      },
+      "ResultPath": "$.summary",
+      "ResultSelector": {
+        "text.$": "$.Payload.summary",
+        "message_count.$": "$.Payload.message_count"
+      },
+      "Next": "SaveSummaryToS3"
+    },
+    "SaveEmptySummary": {
+      "Type": "Pass",
+      "Parameters": {
+        "summary": {
+          "text": "この日の会話はなかった。",
+          "message_count": 0
+        }
+      },
+      "ResultPath": "$.summary",
+      "Next": "SaveSummaryToS3"
+    },
+    "SaveSummaryToS3": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::s3:putObject",
+      "Parameters": {
+        "Bucket": "${SummaryBucket}",
+        "Key.$": "States.Format('summaries/{}.md', $.dateRange.date)",
+        "Body.$": "States.Format('# {} の会話要約\n\n> メッセージ数: {}\n\n{}', $.dateRange.date, $.summary.message_count, $.summary.text)",
+        "ContentType": "text/markdown; charset=utf-8"
+      },
+      "End": true
+    }
+  }
+}

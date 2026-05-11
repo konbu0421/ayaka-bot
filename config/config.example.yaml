@@ -23,7 +23,7 @@ providers:
     model_id: anthropic.claude-sonnet-4-6-v1:0
 
 characters:
-  default: ./config/characters/default.yaml
+  default: ./config/characters/yoi.yaml  # 宵ちゃんを使用
 
 storage:
   sqlite_path: ./data/router.db
