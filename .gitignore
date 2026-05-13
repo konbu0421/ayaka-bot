@@ -42,3 +42,5 @@ config/config.yaml
 # OS
 .DS_Store
 Thumbs.db
+memory/chroma_db/
+memory/summaries/
